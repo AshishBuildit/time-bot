@@ -1,0 +1,19 @@
+# Subscriber data
+users.json
+
+# Auto-created flag files
+.commands_set
+
+# Environment / secrets
+.env
+
+# Backups
+*.backup.php
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
