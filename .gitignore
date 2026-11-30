@@ -1,19 +1,12 @@
-# Subscriber data
-users.json
-
-# Auto-created flag files
-.commands_set
-
-# Environment / secrets
+node_modules/
+.wrangler/
+.dev.vars
 .env
-
-# Backups
+users.json
+.commands_set
 *.backup.php
-
-# OS files
 Thumbs.db
 .DS_Store
-
-# IDE
 .vscode/
 .idea/
+test/.calls.jsonl

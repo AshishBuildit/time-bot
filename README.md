@@ -1,202 +1,107 @@
-# ⚠️ Year Urgency Bot
+# Ora · @OraNowBot
 
-A Telegram bot that sends you a progress update of how much of the year is gone — twice a day, with a progress bar, countdown timer, and a motivational quote.
+A minimal Telegram bot that shows how much of the year is gone and pushes you to start working. Runs on **Cloudflare Workers** with **D1** (database), **Workers AI** (fresh one-line nudges) and a **cron trigger** that runs every minute.
 
-Single PHP file. No frameworks. No database. Works on shared hosting.
+## What it does
 
----
+- **Two cards a day, in each user's own timezone** (09:00 and 21:00 by default): a year progress bar, the days, weekends and hours left, a bar for today, and one line written by AI. The evening card asks *"Aaj kuch ship kiya?"* and has ✓ / ✗ buttons. Each new card deletes the previous one.
+- **Live countdown** with Telegram's `<tg-time>` entity (Bot API 9.5+), so "year ends in 4 weeks" shows in the reader's own language.
+- **Focus sprints**: `/focus 25` posts a progress bar that the cron updates every minute. When it ends you get a reward card with a 🎉 effect and the option to go again or take a 5-minute break.
+- **Streaks** from "✓ Done today" or a finished sprint. `/stats` shows your streak, sprint count and focus time.
+- **Telegram UI features used**: coloured buttons (`style` primary/success/danger, Bot API 9.4), message effects, reactions, the `sendMessageDraft` "Thinking…" bubble while the AI writes, expandable blockquotes, timezone picker buttons.
+- **Landing page** at `/` with a live year counter.
 
-## Features
+### User commands
+`/start` · `/now` · `/focus [min]` · `/break [min]` · `/stats` · `/quote` · `/timezone [Region/City]` · `/stop` · `/id` · `/help`
 
-- **Twice-daily broadcast** via Cron Job (morning + evening)
-- **Auto-deletes previous message** — only the latest update stays in chat
-- **Alternates English ↔ Hinglish quotes** (morning = English, evening = Hinglish)
-- **Per-user timezone** — everyone gets time in their local zone
-- **Auto-registers bot commands** — command menu shows up without manual BotFather setup
-- **100 motivational quotes** (50 English + 50 Hinglish)
-- **Single file** — `bot.php` handles both webhook and cron broadcast
+### Admin commands (only for chat ids in `ADMIN_IDS`)
+| | |
+|---|---|
+| `/admin` | Live dashboard: users, new users, streaks, sprints, queue, plus buttons |
+| `/broadcast <html>` | Sends you a preview first, then asks before sending to everyone |
+| `/push` | Sends the progress card to everyone now |
+| `/jobs` | Broadcast history; you can cancel a running send |
+| `/users [page]`, `/user <id>` | Browse users, block or unblock them, send a test card |
+| `/dm <id> <text>` | Message one user |
+| `/block <id>`, `/unblock <id>` | |
+| `/schedule 9 21` | Change the morning and evening hours (each user's local time) |
+| `/model <@cf/…>`, `/model reset` | Switch the Workers AI model (it is test-called first) |
+| `/testai [en\|hi]` | Preview a generated line |
+| `/maintenance on\|off` | Pause the scheduled cards |
+| `/export` | Subscribers as a CSV file |
 
----
+Admins get these in their own command menu (a chat-scoped `setMyCommands`).
 
-## Sample Message
+Broadcasts are queued in D1 and sent in batches of `BATCH_SIZE` per minute, so a large list never goes over the Workers subrequest limit. You get a message when a broadcast finishes.
 
+## Deploy (about 5 minutes)
+
+```powershell
+npm install
 ```
-⚠️ NO TIME TO WASTE.
-
-📅 Thu, Feb 27, 2026
-🕐 02:12:26 PM IST
-─────────────────
-
-🔥 2026 is 15.71407% GONE.
-
-▓▓░░░░░░░░░░░░░
-15.71407%
-
-─────────────────
-
-⏳ TIME REMAINING:
-
-307 Days
- 15 Hours
- 26 Minutes
- 50 Seconds
-
-─────────────────
-
-💬 "Tera time aayega, lekin tabhi jab tu
-kaam karega. Baith ke wait mat kar."
-
-─────────────────
-
-🚀 Make every second count.
+```powershell
+npx wrangler d1 create ora-time-bot
 ```
-
----
-
-## Setup (Hostinger Shared Hosting)
-
-### 1. Create the Bot
-
-1. Open Telegram → search **@BotFather** → send `/newbot`.
-2. Follow the prompts. Copy the API token (looks like `123456789:ABCdef...`).
-
-### 2. Upload
-
-Upload `bot.php` to your hosting directory:
-
+Copy the `database_id` it prints into `wrangler.jsonc`, replacing `local-dev-placeholder`. Then:
+```powershell
+npm run db:migrate
 ```
-/home/u123456789/public_html/bot.php
+```powershell
+npx wrangler secret put BOT_TOKEN
 ```
-
-### 3. Set the Token
-
-Open `bot.php` and replace the token. Two ways:
-
-**Hardcode (simple):**
-```php
-define('BOT_TOKEN', getenv('BOT_TOKEN') ?: 'YOUR_ACTUAL_TOKEN');
+(paste the token from @BotFather)
+```powershell
+npx wrangler secret put WEBHOOK_SECRET
 ```
-
-**Environment variable (safer):**
-Set `BOT_TOKEN` in your cron command (shown below).
-
-### 4. Set the Webhook
-
-Open this URL in your browser:
-
+(any long random string; only letters, digits, `_` and `-`)
+```powershell
+npx wrangler secret put ADMIN_IDS
 ```
-https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<YOUR_DOMAIN>/bot.php
+(your Telegram chat id; separate several with commas. Send `/id` to the bot to find yours.)
+```powershell
+npm run deploy
 ```
-
-Expected response:
-```json
-{"ok": true, "description": "Webhook was set"}
+Finally, open this once in a browser. It sets the webhook, the command menus and the bot's name and descriptions:
 ```
-
-The bot commands (`/start`, `/stop`, etc.) will be auto-registered the first time someone messages the bot — no need to set them manually in BotFather.
-
-### 5. Set Up Cron Jobs (2x Daily)
-
-Go to **Hostinger hPanel** → **Advanced** → **Cron Jobs**.
-
-Create **two** cron jobs:
-
-**Morning (9:00 AM):**
-
-| Field   | Value |
-|---------|-------|
-| Minute  | `0`   |
-| Hour    | `9`   |
-| Day     | `*`   |
-| Month   | `*`   |
-| Weekday | `*`   |
-
-Command:
+https://ora-time-bot.<your-subdomain>.workers.dev/setup?key=<WEBHOOK_SECRET>
 ```
-/usr/bin/php /home/u123456789/public_html/bot.php morning
+Every result in the JSON should show `"ok": true`. This moves the bot off the old PHP webhook.
+
+## Config (`wrangler.jsonc` → `vars`)
+| var | default | |
+|---|---|---|
+| `DEFAULT_TZ` | `Asia/Kolkata` | timezone for new users |
+| `MORNING_HOUR` / `EVENING_HOUR` | `9` / `21` | can be changed live with `/schedule` |
+| `AI_MODEL` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | can be changed live with `/model` |
+| `BATCH_SIZE` | `15` | Telegram sends per minute. Free plan: keep it ≤ 20. Paid plan: raise it. |
+
+## Develop
+```powershell
+npm test
+```
+Offline checks: time maths and that every card is valid Telegram HTML.
+
+For a full local run against a fake Telegram, start these in two terminals, then run the e2e script:
+```powershell
+node test/mock-telegram.mjs
+```
+```powershell
+npx wrangler dev --test-scheduled --var TG_API:http://127.0.0.1:8790 --var BOT_TOKEN:TEST --var WEBHOOK_SECRET:testsecret --var ADMIN_IDS:111
+```
+```powershell
+node test/e2e.mjs
 ```
 
-**Evening (9:00 PM):**
-
-| Field   | Value |
-|---------|-------|
-| Minute  | `0`   |
-| Hour    | `21`  |
-| Day     | `*`   |
-| Month   | `*`   |
-| Weekday | `*`   |
-
-Command:
+## Layout
 ```
-/usr/bin/php /home/u123456789/public_html/bot.php evening
+src/index.js     routes: /webhook, /setup, /, cron entry
+src/bot.js       user commands + buttons, focus sprints
+src/admin.js     admin panel
+src/cron.js      every minute: sprints, scheduled cards, broadcast queue
+src/ui.js        every message and keyboard
+src/ai.js        Workers AI prompt, with a fallback quote list (src/quotes.js)
+src/time.js      timezone-aware year maths
+src/branding.js  bot name / descriptions applied by /setup
+migrations/      D1 schema
+legacy/bot.php   the old PHP version
 ```
-
-> Replace `/home/u123456789/` with your actual home directory. Find it in hPanel or run `echo $HOME` via SSH.
-
-The `morning` argument sends an **English** quote, `evening` sends a **Hinglish** quote. Each new message **deletes the previous one** so the chat stays clean.
-
-### 6. Test
-
-1. Send `/start` to your bot on Telegram.
-2. Send `/progress` to get an instant update.
-3. Run the broadcast manually via SSH:
-   ```bash
-   php ~/public_html/bot.php morning
-   ```
-
----
-
-## Bot Commands
-
-| Command | What it does |
-|---------|-------------|
-| `/start` | Subscribe to updates |
-| `/stop` | Unsubscribe |
-| `/progress` | Get progress right now |
-| `/timezone Asia/Kolkata` | Set your timezone ([list](https://www.php.net/timezones)) |
-| `/timezone` | View current timezone |
-
-These commands auto-register in Telegram's menu — no BotFather configuration needed.
-
----
-
-## File Structure
-
-```
-time-bot/
-├── bot.php          # Webhook + broadcast logic
-├── users.json       # Subscribers (auto-created, gitignored)
-├── .commands_set    # Flag file (auto-created, gitignored)
-├── .env.example     # Token reference
-├── .gitignore
-└── README.md
-```
-
----
-
-## How It Works
-
-| Trigger | Mode | Behavior |
-|---------|------|----------|
-| Telegram POST | Webhook | Handles `/start`, `/stop`, `/progress`, `/timezone` |
-| `php bot.php morning` | Cron | Broadcasts with English quote, deletes old message |
-| `php bot.php evening` | Cron | Broadcasts with Hinglish quote, deletes old message |
-| Browser GET | Health check | Shows status, progress %, subscriber count |
-
-Each subscriber's `users.json` entry stores:
-- `chat_id` — Telegram user ID
-- `timezone` — their local timezone
-- `last_msg_id` — ID of the last broadcast (deleted before next send)
-
----
-
-## Requirements
-
-- PHP 7.4+ with `curl` (standard on Hostinger)
-- Telegram Bot token from @BotFather
-
----
-
-## License
-
-MIT — do whatever you want.

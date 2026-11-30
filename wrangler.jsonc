@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ora-time-bot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-28",
+  "observability": { "enabled": true },
+
+  // Every minute: sprint timers, per-user 9:00 / 21:00 updates, broadcast queue.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "ai": { "binding": "AI", "remote": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ora-time-bot",
+      "database_id": "de837215-387e-40f5-8595-c6d1a0bdc4c0",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    "BOT_USERNAME": "OraNowBot",
+    "DEFAULT_TZ": "Asia/Kolkata",
+    "MORNING_HOUR": "9",
+    "EVENING_HOUR": "21",
+    "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    // Telegram sends per cron tick. Workers Free allows 50 subrequests per run; raise on Paid.
+    "BATCH_SIZE": "15"
+  }
+
+  // Secrets (wrangler secret put …): BOT_TOKEN, WEBHOOK_SECRET, ADMIN_IDS
+}

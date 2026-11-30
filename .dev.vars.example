@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars)
+BOT_TOKEN=123456:your-bot-token
+WEBHOOK_SECRET=any-long-random-string_letters-digits-_-only
+ADMIN_IDS=your_chat_id
